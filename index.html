@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VA Studio</title>
+<meta name="claude:search" content="VA Studio is a social media carousel maker. Plan post ideas, draft slides from a topic or pasted text, edit each slide, pick a style, font, colours and post size, add photos, then download PNG images. The slides sit on a marigold stage with a thumbnail strip and editing panels. Also: carousel generator, Instagram or LinkedIn slide editor.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo+Black&family=DM+Sans:wght@400;500;700&family=DM+Serif+Display&family=Figtree:wght@400;500;600;700&family=Fraunces:wght@700&family=Space+Grotesk:wght@700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1817);--ink:light-dark(#1f1a18,#f7f0ea);--soft:light-dark(#6a5f5a,#b9aca4);--line:light-dark(#ddd3cc,#443c38);--stage:light-dark(#ffc83d,#5a3f08);--stageink:light-dark(#1f1a18,#fff3d6);--acc:light-dark(#c81e63,#ff7fae);--onacc:light-dark(#fff,#1f1a18)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:24px;line-height:1.05;margin:0;font-weight:700}
+h2{font-size:18px;margin:0 0 12px;line-height:1.2}
+header{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:12px 16px}
+header input{flex:1 1 160px;max-width:320px}
+.end{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-weight:600;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
+input:not([type=range],[type=color],[type=checkbox],[type=file]),select,textarea{width:100%;min-height:44px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px}
+textarea{resize:vertical;display:block}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+label{display:block;font-weight:600;font-size:14px;margin:0 0 12px}
+label>input,label>select,label>textarea{margin-top:4px;font-weight:400}
+input[type=range]{width:100%;height:32px;accent-color:var(--acc)}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--acc);vertical-align:-4px;margin:0 8px 0 0}
+input[type=color]{width:100%;height:44px;padding:3px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 auto}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.note{font-size:14px;color:var(--soft);margin:8px 0 0}
+#stage{background:var(--stage);color:var(--stageink);padding:20px 0 14px}
+#view{--w:min(max(200px,56vh * var(--r)),440px,76vw);display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px max(16px,50% - var(--w) / 2) 16px;scrollbar-width:none}
+#view canvas{flex:none;width:var(--w);aspect-ratio:var(--r);scroll-snap-align:center;display:block;box-shadow:0 2px 9px #0003;cursor:pointer}
+.nav{display:flex;gap:8px;justify-content:center;align-items:center;flex-wrap:wrap;padding:0 16px}
+.nav span{min-width:104px;text-align:center;font-weight:600}
+.nav button{color:var(--ink)}
+#strip{display:flex;gap:8px;overflow-x:auto;padding:14px 16px 6px}
+#strip button{flex:none;padding:3px;border:3px solid transparent;border-radius:6px;background:none;min-height:0}
+#strip button[aria-current=true]{border-color:var(--stageink)}
+#strip canvas{display:block;height:76px;width:auto}
+#panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+section.p{padding:20px 16px;border-top:1px solid var(--line)}
+#styles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:14px}
+#styles button{padding:0;overflow:hidden;font-size:13px;min-height:66px;display:grid;grid-template-rows:1fr auto}
+#styles i{display:flex;align-items:center;justify-content:center;height:40px;font:700 20px var(--f);background:var(--b);color:var(--k)}
+#styles i b{color:var(--a)}
+#styles button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px}
+#list h3{font-size:14px;margin:14px 0 6px}#list button{display:block;width:100%;text-align:left;padding:9px 12px;margin-bottom:6px;font-weight:500;line-height:1.35}#list small{display:block;font-size:13px;color:var(--soft)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;max-width:90vw;z-index:5}
+#toast:empty{display:none}
+@media(max-width:560px){#panels{grid-template-columns:minmax(0,1fr)}.end{margin-left:0}}
+@media(min-width:1080px){
+html,body{height:100%}body{display:grid;grid-template:auto minmax(0,1fr)/300px minmax(0,1fr) 320px}
+header{grid-column:1/-1}#panels{display:contents}
+#left,#right{overflow-y:auto;grid-row:2}#left{grid-column:1}#right{grid-column:3}
+#stage{grid-column:2;grid-row:2;display:flex;flex-direction:column;justify-content:center;overflow-y:auto}
+#view{--w:min(max(200px,54vh * var(--r)),480px)}}
+@media(min-width:561px) and (max-width:1079px){#right{border-left:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<header>
+<h1>VA Studio</h1>
+<input id="name" aria-label="Carousel name">
+<div class="end">
+<button id="undo">Undo</button><button id="redo">Redo</button>
+<button id="one" disabled>Save this slide</button><button id="all" class="go" disabled>Download all</button>
+</div>
+</header>
+<main id="stage" aria-label="Slides">
+<div id="view" tabindex="0" aria-label="Slide preview, use left and right arrow keys"></div>
+<div class="nav">
+<button id="prev">Previous</button><span id="pos" aria-live="polite"></span><button id="next">Next</button>
+</div>
+<div id="strip"></div>
+<div class="nav">
+<button id="add">Add slide</button><button id="dup">Duplicate</button><button id="ml">Move left</button><button id="mr">Move right</button><button id="del">Delete</button>
+</div>
+</main>
+<div id="panels">
+<div id="left">
+<section class="p">
+<h2>Draft</h2>
+<label>Topic or text<textarea id="src" rows="4" placeholder="A topic for Claude, or your own text with a blank line between slides"></textarea></label>
+<label>Goal of this post<select id="goal"><option>Teach something</option><option>Build trust</option><option>Start a conversation</option><option>Promote an offer</option></select></label>
+<label>Your business and voice<textarea id="biz" rows="3" placeholder="What you do, who it is for, how you like to sound"></textarea></label>
+<label>Slides to write<select id="count"><option>5</option><option selected>7</option><option>9</option></select></label>
+<div class="row"><button id="ai" class="go" hidden>Write with Claude</button><button id="split">Split my text</button></div>
+<p class="note" id="draftnote">Drafting replaces the current slides. Undo brings them back.</p>
+</section>
+<section class="p" id="plan" hidden>
+<h2>Month of ideas</h2>
+<button id="ideas" style="width:100%">Suggest 12 posts</button>
+<p class="note">Three posts a week for four weeks, based on your business. Pick one to load it into the draft.</p>
+<div id="list"></div>
+</section>
+<section class="p">
+<h2>Style</h2>
+<div id="styles"></div>
+<label>Headline font<select id="font"></select></label>
+<div class="three"><label>Ground<input type="color" id="bg"></label><label>Text<input type="color" id="ink"></label><label>Accent<input type="color" id="acc"></label></div>
+<label>Background shape<select id="deco"><option value="disc">Discs</option><option value="wave">Wave</option><option value="steps">Steps</option><option value="rays">Rays</option><option value="frame">Frame</option><option value="none">None</option></select></label>
+<label>Post size<select id="fmt"><option value="1350">Portrait 4:5</option><option value="1080">Square 1:1</option><option value="1920">Story 9:16</option></select></label>
+<label>Handle<input id="handle" maxlength="40"></label>
+<label><input type="checkbox" id="nums">Show slide numbers</label>
+</section>
+</div>
+<div id="right">
+<section class="p">
+<h2>This slide</h2>
+<label>Layout<select id="layout"><option value="cover">Cover</option><option value="text">Headline and text</option><option value="list">List</option><option value="quote">Quote</option><option value="stat">Big number</option><option value="cta">Call to action</option></select></label>
+<label><span id="kl">Small line</span><input id="kicker" maxlength="60"></label>
+<label>Headline<textarea id="head" rows="3"></textarea></label>
+<label><span id="bl">Text</span><textarea id="body" rows="5"></textarea></label>
+<p class="note" style="margin:-4px 0 14px">Put *stars* around headline words to use the accent colour.</p>
+<label>Text size<input type="range" id="size" min="60" max="140" step="5"></label>
+<label>Alignment<select id="align"><option value="left">Left</option><option value="center">Centre</option></select></label>
+<div class="row"><button id="pick">Add photo</button><button id="unpick">Remove photo</button></div><input type="file" id="file" accept="image/*" aria-label="Photo file" tabindex="-1">
+<label id="dimrow" style="margin-top:12px">Colour over photo<input type="range" id="dim" min="0" max="95" step="5"></label>
+</section>
+<section class="p">
+<h2>Caption</h2>
+<textarea id="caption" rows="6" aria-label="Caption"></textarea>
+<div class="row" style="margin-top:8px"><button id="copy">Copy caption</button></div>
+<p class="note">The opening carousel is a sample. Your work is saved in this browser only.</p>
+</section>
+</div>
+</div>
+<div id="toast" role="status"></div>
+<script>
+{
+const $=i=>document.getElementById(i),W=1080,KEY='va-studio-1',LAY=['cover','text','list','quote','stat','cta'];
+const FONTS={Anton:400,'Archivo Black':400,'DM Serif Display':400,Fraunces:700,'Space Grotesk':700,'DM Sans':700};
+const STYLES=[
+{n:'Marigold',bg:'#ffc83d',ink:'#241a12',acc:'#c2185b',font:'Archivo Black',deco:'disc'},
+{n:'Lagoon',bg:'#0f4c5c',ink:'#fdf6e3',acc:'#ff9b71',font:'DM Serif Display',deco:'wave'},
+{n:'Gallery',bg:'#ffffff',ink:'#16130f',acc:'#e0341b',font:'Anton',deco:'steps'},
+{n:'Plum',bg:'#4a1942',ink:'#ffe9f3',acc:'#ffb627',font:'Fraunces',deco:'disc'},
+{n:'Blush',bg:'#ffd9d0',ink:'#3a1220',acc:'#b3261e',font:'Space Grotesk',deco:'rays'},
+{n:'Press',bg:'#1c1c1c',ink:'#f5f5f5',acc:'#7ee0c3',font:'Anton',deco:'frame'}];
+const slide=(layout,kicker,head,body)=>({layout,kicker,head,body,size:100,align:'left',img:'',dim:55});
+const seed=()=>({name:'Hand it off',...pickStyle(STYLES[0]),fmt:1350,handle:'@yourhandle',nums:true,goal:'Teach something',biz:'',ideas:[],
+caption:'What would you hand off first? Save this for your next planning day.',
+slides:[slide('cover','For busy owners','Five jobs to *hand off* first','Start small, write it down once, and get your mornings back.'),
+slide('list','Start here','Your first *five*','Inbox sorting\nCalendar booking\nInvoice reminders\nPost scheduling\nTravel plans'),
+slide('text','Before you delegate','Record it *once*','Next time you do the job, record your screen and talk through each step. That recording is the training.'),
+slide('stat','A simple test','3x','Done it three times the same way? It is ready to hand over.'),
+slide('quote','','Done by someone else beats *perfect* and still on your list.','A note to self'),
+slide('cta','Save this post','Which job goes *first*?','Tell me in the comments.')]});
+function pickStyle({bg,ink,acc,font,deco}){return{bg,ink,acc,font,deco}}
+let S,imgs={},cur=0,past=[],future=[],lastKey='',lastT=0;const pics={};
+const say=t=>{$('toast').textContent=t;clearTimeout(say.t);say.t=setTimeout(()=>$('toast').textContent='',3500)};
+const valid=s=>s&&Array.isArray(s.slides)&&s.slides.length;
+
+/* drawing */
+function font(px,body){return body?`500 ${px}px "DM Sans",sans-serif`:`${FONTS[S.font]||700} ${px}px "${S.font}",sans-serif`}
+function words(t){let on=false;return String(t).split('\n').map(l=>l.split(/\s+/).filter(Boolean).map(w=>{
+const a=w.startsWith('*');if(a){on=true;w=w.slice(1)}const m=w.match(/^(.*?)\*(\W*)$/);const hot=on;if(m){w=m[1]+m[2];on=false}return{w,hot}}))}
+function wrap(c,t,max){const out=[],sp=c.measureText(' ').width;for(const l of words(t)){let line=[],x=0;for(const o of l){
+o.l=c.measureText(o.w).width;if(line.length&&x+o.l>max){out.push({line,x:x-sp});line=[];x=0}line.push(o);x+=o.l+sp}out.push({line,x:Math.max(0,x-sp)})}return{out,sp}}
+function decor(c,i,H){c.save();c.fillStyle=S.acc;const n=S.slides.length;c.translate(-i*W,0);
+if(S.deco==='disc'){for(let k=0;k<=n;k++){c.globalAlpha=k%2?.2:1;c.beginPath();c.arc(k*W,k%2?H*.98:H*.03,k%2?330:170,0,7);c.fill()}}
+if(S.deco==='wave'){for(const[a,o,h]of[[.25,0,190],[.6,2,110]]){c.globalAlpha=a;c.beginPath();c.moveTo(i*W-10,H);for(let x=i*W-10;x<=(i+1)*W+10;x+=20)c.lineTo(x,H-h-Math.sin(x/260+o)*46);c.lineTo((i+1)*W+10,H);c.fill()}}
+if(S.deco==='steps'){for(let k=0;k<n*4;k++){const h=24+(k*7%5)*20;c.fillRect(k*W/4,0,W/4+1,h)}}
+if(S.deco==='rays'){c.translate(i*W+W,0);c.globalAlpha=.16;for(let k=0;k<7;k++){const a=Math.PI/2+k*.24;c.beginPath();c.moveTo(0,0);c.lineTo(Math.cos(a)*2600,Math.sin(a)*2600);c.lineTo(Math.cos(a+.11)*2600,Math.sin(a+.11)*2600);c.fill()}}
+if(S.deco==='frame'){c.translate(i*W,0);c.strokeStyle=S.acc;c.lineWidth=8;c.strokeRect(36,36,W-72,H-72)}
+c.restore()}
+function pic(id){if(!id||!imgs[id])return null;if(!pics[id]){const m=pics[id]=new Image();m.onload=draw;m.src=imgs[id]}return pics[id].complete&&pics[id].naturalWidth?pics[id]:null}
+function paint(cv,i,scale){const s=S.slides[i],H=S.fmt;cv.width=Math.round(W*scale);cv.height=Math.round(H*scale);
+const c=cv.getContext('2d');c.scale(scale,scale);c.fillStyle=S.bg;c.fillRect(0,0,W,H);const m=pic(s.img);
+if(m){const k=Math.max(W/m.naturalWidth,H/m.naturalHeight),w=m.naturalWidth*k,h=m.naturalHeight*k;c.drawImage(m,(W-w)/2,(H-h)/2,w,h);c.globalAlpha=s.dim/100;c.fillStyle=S.bg;c.fillRect(0,0,W,H);c.globalAlpha=1}
+else decor(c,i,H);
+const pad=96,top=H>1500?260:190,bot=H>1500?330:190,max=W-pad*2,mid=s.align==='center';let z=s.size/100,B;
+const big={cover:128,text:92,list:84,quote:84,stat:300,cta:112}[s.layout]||92;
+const make=()=>{const b=[];const put=(t,px,body,col,gap,ind=0,mark)=>{if(!String(t).trim())return;c.font=font(px,body);const r=wrap(c,t,max-ind);b.push({...r,px,body,col,gap,ind,mark,lh:px*(body?1.38:S.font==='Anton'?1.16:1.08)})};
+if(s.layout==='quote')put('\u201C',230*z,false,S.acc,-90*z);
+if(s.layout!=='cta')put(s.kicker,38*z,true,S.ink,26*z);
+put(s.head,big*z,false,S.ink,36*z);
+if(s.layout==='list')s.body.split('\n').filter(x=>x.trim()).forEach((t,k)=>put(t.replace(/^\s*([-•*]|\d+[.)])\s+/,''),46*z,true,S.ink,22*z,84*z,k+1));
+else put(s.body,44*z,true,S.ink,40*z);
+if(s.layout==='cta'&&s.kicker.trim()){put(s.kicker,42*z,true,S.bg,0);b[b.length-1].pill=true}
+return b};
+const tall=b=>b.reduce((a,o,k)=>a+o.out.length*o.lh+(o.pill?48:0)+(k<b.length-1?o.gap:0),0),wide=b=>Math.max(0,...b.map(o=>Math.max(...o.out.map(l=>l.x))+o.ind));
+B=make();for(let t=0;t<30&&(tall(B)>H-top-bot||wide(B)>max);t++){z*=.94;B=make()}
+const h=tall(B),room=H-top-bot;let y=top+(s.layout==='cover'?room-h:(s.layout==='text'||s.layout==='list')?(room-h)*.35:(room-h)/2);
+c.textBaseline='alphabetic';for(const o of B){c.font=font(o.px,o.body);
+if(o.pill){const w=Math.max(...o.out.map(l=>l.x))+80,x=mid?(W-w)/2:pad;c.fillStyle=S.acc;c.beginPath();c.roundRect(x,y,w,o.out.length*o.lh+44,34);c.fill();y+=22}
+if(o.mark){c.save();c.fillStyle=S.acc;c.beginPath();c.arc(pad+28*z,y+o.lh*.5,28*z,0,7);c.fill();c.fillStyle=S.bg;c.font=font(32*z,true);c.textAlign='center';c.fillText(o.mark,pad+28*z,y+o.lh*.5+11*z);c.restore()}
+for(const l of o.out){let x=o.pill?(mid?(W-l.x)/2:pad+40):mid&&!o.mark?(W-l.x)/2:pad+o.ind;const by=y+o.lh*.5+o.px*.35;
+for(const q of l.line){c.fillStyle=q.hot&&!o.body?S.acc:o.col;c.fillText(q.w,x,by);x+=q.l+o.sp}y+=o.lh}
+y+=o.gap+(o.pill?26:0)}
+const fy=H-(H>1500?230:88);c.font=font(32,true);c.fillStyle=S.ink;c.fillText(S.handle,pad,fy);c.textAlign='right';
+if(S.nums)c.fillText(`${i+1} / ${S.slides.length}`,W-pad,fy);c.textAlign='left'}
+
+/* interface */
+function draw(){const n=S.slides.length;cur=Math.min(cur,n-1);const v=$('view'),st=$('strip');v.style.setProperty('--r',W/S.fmt);
+while(v.children.length>n)v.lastChild.remove();while(v.children.length<n)v.append(document.createElement('canvas'));
+while(st.children.length>n)st.lastChild.remove();while(st.children.length<n){const b=document.createElement('button');b.append(document.createElement('canvas'));st.append(b)}
+[...v.children].forEach((c,i)=>{paint(c,i,.75);c.setAttribute('role','img');c.setAttribute('aria-label',`Slide ${i+1}: ${S.slides[i].head}`)});
+[...st.children].forEach((b,i)=>{const t=b.firstChild;t.width=Math.round(W*.15);t.height=Math.round(S.fmt*.15);const x=t.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(v.children[i],0,0,t.width,t.height);b.setAttribute('aria-label',`Go to slide ${i+1}`)});mark()}
+const DOC=['name','font','bg','ink','acc','deco','fmt','handle','nums','caption','goal','biz'],SL=['layout','kicker','head','body','size','align','dim'];
+function mark(){const s=S.slides[cur],n=S.slides.length;[...$('strip').children].forEach((b,i)=>b.setAttribute('aria-current',i===cur));
+for(const[ids,o]of[[DOC,S],[SL,s]])for(const i of ids){const e=$(i);if(e===document.activeElement&&e.value===String(o[i]))continue;if(e.type==='checkbox')e.checked=o[i];else if(e.value!==String(o[i]))e.value=o[i]}
+$('pos').textContent=`Slide ${cur+1} of ${n}`;$('prev').disabled=$('ml').disabled=!cur;$('next').disabled=$('mr').disabled=cur===n-1;$('del').disabled=n<2;$('add').disabled=$('dup').disabled=n>=20;
+plan();$('undo').disabled=!past.length;$('redo').disabled=!future.length;$('unpick').hidden=$('dimrow').hidden=!s.img;$('pick').textContent=s.img?'Change photo':'Add photo';
+$('kl').textContent=s.layout==='cta'?'Button':'Small line';$('bl').textContent=s.layout==='list'?'List, one item per line':s.layout==='quote'?'Who said it':'Text';
+[...$('styles').children].forEach((b,i)=>{const t=STYLES[i];b.setAttribute('aria-pressed',t.bg===S.bg&&t.ink===S.ink&&t.acc===S.acc)})}
+function go(i){cur=Math.max(0,Math.min(S.slides.length-1,i));mark();const v=$('view'),c=v.children[cur];
+v.scrollTo({left:c.offsetLeft-v.offsetLeft-(v.clientWidth-c.clientWidth)/2,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+const t=$('strip'),b=t.children[cur];t.scrollLeft=b.offsetLeft-t.offsetLeft-t.clientWidth/2+40}
+function store(){clearTimeout(save.t);save.t=0;try{const used={};S.slides.forEach(s=>{if(s.img)used[s.img]=imgs[s.img]});localStorage.setItem(KEY,JSON.stringify({S,imgs:used}))}catch{if(!save.bad){save.bad=1;say('This browser could not save your work. Download it before you leave.')}}}
+function save(){clearTimeout(save.t);save.t=setTimeout(store,250);
+window.claude?.hot?.snapshot(()=>({S,cur}))}
+function change(fn,key=''){const t=Date.now();if(!key||key!==lastKey||t-lastT>900){past.push(JSON.stringify(S));if(past.length>60)past.shift()}lastKey=key;lastT=t;future=[];fn();cur=Math.min(cur,S.slides.length-1);queue();save()}
+function queue(){cancelAnimationFrame(queue.r);queue.r=requestAnimationFrame(draw)}
+function travel(a,b){if(!a.length)return;b.push(JSON.stringify(S));S=JSON.parse(a.pop());lastKey='';draw();go(cur);save()}
+const val=e=>e.type==='checkbox'?e.checked:e.type==='range'||e.id==='fmt'?+e.value:e.value;
+for(const i of DOC)$(i).addEventListener('input',e=>{const v=val(e.target);change(()=>S[i]=v,i);if(i==='font')fonts();if(i==='fmt')requestAnimationFrame(()=>requestAnimationFrame(()=>go(cur)))});
+for(const i of SL)$(i).addEventListener('input',e=>{const v=val(e.target);change(()=>S.slides[cur][i]=v,i+cur)});
+$('font').innerHTML=Object.keys(FONTS).map(f=>`<option>${f}</option>`).join('');
+$('styles').innerHTML=STYLES.map(s=>`<button style="--b:${s.bg};--k:${s.ink};--a:${s.acc};--f:'${s.font}'"><i>A<b>a</b></i>${s.n}</button>`).join('');
+[...$('styles').children].forEach((b,i)=>b.onclick=()=>{change(()=>Object.assign(S,pickStyle(STYLES[i])));fonts()});
+const after=i=>{draw();go(i)};
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);
+$('add').onclick=()=>{change(()=>S.slides.splice(cur+1,0,slide('text','','New slide','Write something here.')));after(cur+1)};
+$('dup').onclick=()=>{change(()=>S.slides.splice(cur+1,0,{...S.slides[cur]}));after(cur+1)};
+$('del').onclick=()=>{change(()=>S.slides.splice(cur,1));after(cur);say('Slide deleted. Undo brings it back.')};
+const move=d=>{const j=cur+d;change(()=>{const[x]=S.slides.splice(cur,1);S.slides.splice(j,0,x)});after(j)};
+$('ml').onclick=()=>move(-1);$('mr').onclick=()=>move(1);
+$('undo').onclick=()=>travel(past,future);$('redo').onclick=()=>travel(future,past);
+$('strip').onclick=e=>{const b=e.target.closest('button');if(b)go([...$('strip').children].indexOf(b))};
+$('view').onclick=e=>{const i=[...$('view').children].indexOf(e.target);if(i>=0)go(i)};
+$('view').onscroll=()=>{clearTimeout(go.t);go.t=setTimeout(()=>{const v=$('view'),m=v.scrollLeft+v.clientWidth/2;let b=0,d=1e9;[...v.children].forEach((c,i)=>{const q=Math.abs(c.offsetLeft-v.offsetLeft+c.clientWidth/2-m);if(q<d){d=q;b=i}});if(b!==cur&&!SL.includes(document.activeElement?.id)){cur=b;mark()}},140)};
+addEventListener('pagehide',()=>{if(save.t)store()});
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();go(cur+(e.key==='ArrowLeft'?-1:1))}
+if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?travel(future,past):travel(past,future)}});
+$('pick').onclick=()=>$('file').click();$('unpick').onclick=()=>change(()=>S.slides[cur].img='');
+$('file').onchange=async e=>{const f=e.target.files[0],at=S.slides[cur];e.target.value='';if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);const id='p'+Date.now();imgs[id]=c.toDataURL('image/jpeg',.82);change(()=>at.img=id)}catch{say('That file could not be read as a photo. Try a JPG or PNG.')}};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(S.caption);say('Caption copied')}catch{$('caption').select();say('Press copy on your keyboard, the text is selected')}};
+
+/* planning */
+const GOALS=[...$('goal').options].map(o=>o.value);
+function plan(){const k=JSON.stringify(S.ideas);if(plan.k===k)return;plan.k=k;$('list').replaceChildren(...S.ideas.flatMap((x,i)=>{const b=document.createElement('button'),m=document.createElement('small');b.textContent=x.t;m.textContent=x.goal;b.append(m);
+b.onclick=()=>{$('src').value=x.t;change(()=>S.goal=x.goal);$('src').scrollIntoView({block:'center'});say('Idea loaded into the draft')};if(i%3)return[b];const h=document.createElement('h3');h.textContent=`Week ${i/3+1}`;return[h,b]}))}
+$('ideas').onclick=async()=>{if(!S.biz.trim()){$('biz').focus();return say('Describe your business first')}const b=$('ideas');b.disabled=true;b.textContent='Planning...';
+try{const r=await sample.json(`Suggest 12 specific carousel post ideas for this business, ordered for four weeks at three a week, mixing the goals. Return only JSON: {"ideas":[{"t":string under 14 words,"goal":one of ${JSON.stringify(GOALS)}}]}. Plain language, no emoji, no invented facts about the business.
+Business:
+${S.biz}`,{cache:false});const a=(r?.ideas||[]).slice(0,12).map(x=>({t:String(x.t??''),goal:GOALS.includes(x.goal)?x.goal:GOALS[0]})).filter(x=>x.t);if(!a.length)throw{};change(()=>S.ideas=a)}
+catch(e){say(e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':'The ideas did not come through. Try again.')}b.disabled=false;b.textContent='Suggest 12 posts'};
+
+/* drafting */
+function replace(slides,caption,name){change(()=>{S.slides=slides;if(caption)S.caption=caption;if(name)S.name=name});after(0)}
+$('split').onclick=()=>{const t=$('src').value.trim();if(!t)return say('Paste some text first');
+const parts=t.split(/\n\s*\n/).slice(0,20);replace(parts.map((p,i)=>{const l=p.split('\n').map(x=>x.trim()).filter(Boolean),r=l.slice(1),bul=r.length>1&&r.every(x=>/^([-•*]|\d+[.)])\s/.test(x));
+return slide(i===0?'cover':bul?'list':'text','',l[0]||'',r.join('\n'))}));say(`${parts.length} slides made`)};
+let sample=null;
+$('ai').onclick=async()=>{const t=$('src').value.trim(),n=+$('count').value;if(!t)return say('Type a topic first');const b=$('ai');b.disabled=true;b.textContent='Writing...';
+try{const r=await sample.json(`Write a ${n}-slide social media carousel from the topic or notes below. Return only JSON: {"name":string,"caption":string,"slides":[{"layout":"cover|text|list|quote|stat|cta","kicker":string,"head":string,"body":string}]}.
+First slide is cover, last is cta (its kicker is a short button label). Headlines at most 9 words, with one key word or phrase wrapped in *stars*. Body at most 30 words. For list, body is 3 to 5 short items separated by newlines. For stat, head is a short figure; use stat only for a figure given in the notes. Never invent statistics, quotes from people, or testimonials. Plain, specific language, no emoji.
+Goal of the post: ${S.goal}. Shape the hook, the order and the last slide around it.
+Business and voice: ${S.biz||'not given'}
+Topic or notes:
+${t}`);
+const s=(r?.slides||[]).slice(0,20).map(x=>slide(LAY.includes(x.layout)?x.layout:'text',String(x.kicker??''),String(x.head??''),Array.isArray(x.body)?x.body.join('\n'):String(x.body??'')));
+if(!s.length)throw{};replace(s,String(r.caption??''),String(r.name??''));say('Draft ready. Check it before you post.')}
+catch(e){if(e?.code==='not_granted')b.hidden=true;say(e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':e?.code==='not_granted'?'Claude is not available here. Split my text still works.':'The draft did not come through. Try again.')}
+b.disabled=false;b.textContent='Write with Claude'};
+
+/* files */
+const slug=()=>S.name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'carousel';
+const png=async i=>{const c=document.createElement('canvas');paint(c,i,1);return new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error('png')),'image/png'))};
+const T=Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^n>>>1:n>>>1;return n>>>0});
+const crc=u=>{let c=~0;for(const b of u)c=T[(c^b)&255]^c>>>8;return~c>>>0};
+function zip(files){const out=[],dir=[];let at=0;for(const[name,u]of files){const nm=new TextEncoder().encode(name),h=new DataView(new ArrayBuffer(26));
+h.setUint16(0,20,true);h.setUint16(2,2048,true);h.setUint16(8,33,true);h.setUint32(10,crc(u),true);h.setUint32(14,u.length,true);h.setUint32(18,u.length,true);h.setUint16(22,nm.length,true);
+const sig=new Uint8Array([80,75,3,4]),hb=new Uint8Array(h.buffer);out.push(sig,hb,nm,u);
+const e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);new Uint8Array(e.buffer).set(hb,6);e.setUint32(42,at,true);dir.push(new Uint8Array(e.buffer),nm);at+=30+nm.length+u.length}
+const size=dir.reduce((a,b)=>a+b.length,0),z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,size,true);z.setUint32(16,at,true);
+return new Blob([...out,...dir,z.buffer],{type:'application/zip'})}
+let dl=null;
+async function keep(make){$('one').disabled=$('all').disabled=true;try{await document.fonts.ready;await dl.save(await make());say('Saved')}catch(e){say(e?.code==='user_declined'||e?.code==='declined'?'Download cancelled':'The download did not finish. Try again.')}$('one').disabled=$('all').disabled=false}
+$('one').onclick=()=>keep(async()=>({filename:`${slug()}-${String(cur+1).padStart(2,'0')}.png`,data:await png(cur)}));
+$('all').onclick=()=>keep(async()=>{const f=[];for(let i=0;i<S.slides.length;i++)f.push([`${String(i+1).padStart(2,'0')}.png`,new Uint8Array(await(await png(i)).arrayBuffer())]);
+if(S.caption.trim())f.push(['caption.txt',new TextEncoder().encode(S.caption)]);return{filename:slug()+'.zip',data:zip(f)}});
+
+/* start */
+async function fonts(){try{await Promise.all([document.fonts.load(font(40)),document.fonts.load(font(40,true))])}catch{}draw()}
+function start(d={}){try{const o=JSON.parse(localStorage.getItem(KEY));if(valid(o?.S)){S=o.S;imgs=o.imgs||{}}}catch{}
+if(valid(d?.S)){S=d.S;cur=d.cur|0}S={...seed(),...S};draw();fonts();if(cur)go(cur)}
+if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
+if(!S)start();
+(async()=>{sample=await window.claude?.use?.('sample').catch(()=>null)??null;if(sample)$('ai').hidden=$('plan').hidden=false})();
+(async()=>{dl=await window.claude?.use?.('downloads').catch(()=>null)??null;if(dl)$('one').disabled=$('all').disabled=false;else $('one').title=$('all').title='Downloads are not available in this view'})();
+}
+</script>
+</body>
+</html>
