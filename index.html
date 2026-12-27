@@ -51,6 +51,7 @@ section.p{padding:20px 16px;border-top:1px solid var(--line)}
 #styles i b{color:var(--a)}
 #styles button[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:1px}
 #list h3{font-size:14px;margin:14px 0 6px}#list button{display:block;width:100%;text-align:left;padding:9px 12px;margin-bottom:6px;font-weight:500;line-height:1.35}#list small{display:block;font-size:13px;color:var(--soft)}
+dialog{width:min(560px,calc(100vw - 32px));border:0;border-radius:12px;padding:20px;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0008}dialog p{margin:0 0 12px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:600;max-width:90vw;z-index:5}
 #toast:empty{display:none}
 @media(max-width:560px){#panels{grid-template-columns:minmax(0,1fr)}.end{margin-left:0}}
@@ -86,7 +87,7 @@ header{grid-column:1/-1}#panels{display:contents}
 <div id="left">
 <section class="p">
 <h2>Draft</h2>
-<label>Topic or text<textarea id="src" rows="4" placeholder="A topic for Claude, or your own text with a blank line between slides"></textarea></label>
+<label>Topic or text<textarea id="src" rows="4" placeholder="A topic to write about, or your own text with a blank line between slides"></textarea></label>
 <label>Goal of this post<select id="goal"><option>Teach something</option><option>Build trust</option><option>Start a conversation</option><option>Promote an offer</option></select></label>
 <label>Your business and voice<textarea id="biz" rows="3" placeholder="What you do, who it is for, how you like to sound"></textarea></label>
 <label>Slides to write<select id="count"><option>5</option><option selected>7</option><option>9</option></select></label>
@@ -131,6 +132,15 @@ header{grid-column:1/-1}#panels{display:contents}
 </section>
 </div>
 </div>
+<dialog id="ask" aria-labelledby="askh">
+<h2 id="askh">Write it in your AI chat</h2>
+<p>Copy this request into Claude or another AI chat, then paste the whole reply below.</p>
+<label>Request<textarea id="askq" rows="5" readonly></textarea></label>
+<button id="askcopy">Copy request</button>
+<label style="margin-top:14px">Reply<textarea id="aska" rows="6" placeholder="Paste the reply here"></textarea></label>
+<p class="note" id="askerr" role="alert"></p>
+<div class="row" style="margin-top:8px"><button id="askno">Cancel</button><button id="askok" class="go">Use reply</button></div>
+</dialog>
 <div id="toast" role="status"></div>
 <script>
 {
@@ -244,6 +254,14 @@ $('pick').onclick=()=>$('file').click();$('unpick').onclick=()=>change(()=>S.sli
 $('file').onchange=async e=>{const f=e.target.files[0],at=S.slides[cur];e.target.value='';if(!f)return;try{const b=await createImageBitmap(f),k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(b,0,0,c.width,c.height);const id='p'+Date.now();imgs[id]=c.toDataURL('image/jpeg',.82);change(()=>at.img=id)}catch{say('That file could not be read as a photo. Try a JPG or PNG.')}};
 $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(S.caption);say('Caption copied')}catch{$('caption').select();say('Press copy on your keyboard, the text is selected')}};
 
+/* outside Claude: the person carries the request to any AI chat, and the browser saves files */
+const outside=!window.claude&&window.top===window;
+const byHand={json:q=>new Promise((yes,no)=>{const d=$('ask');$('askq').value=q;$('aska').value='';$('askerr').textContent='';let done=false;
+$('askcopy').onclick=async()=>{try{await navigator.clipboard.writeText(q);$('askcopy').textContent='Copied'}catch{$('askq').select();$('askerr').textContent='Press copy on your keyboard, the request is selected.'}};$('askcopy').textContent='Copy request';
+$('askok').onclick=()=>{const t=$('aska').value;try{const v=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)),k=q.includes('"ideas"')?'ideas':'slides';if(!Array.isArray(v[k])||!v[k].length)throw 0;done=true;d.close();yes(v)}catch{$('askerr').textContent='That reply could not be read. Copy the whole reply, from the first { to the last }.'}};
+$('askno').onclick=()=>d.close();d.onclose=()=>{if(!done)no({code:'cancelled'})};d.showModal()})};
+const byBrowser={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
+
 /* planning */
 const GOALS=[...$('goal').options].map(o=>o.value);
 function plan(){const k=JSON.stringify(S.ideas);if(plan.k===k)return;plan.k=k;$('list').replaceChildren(...S.ideas.flatMap((x,i)=>{const b=document.createElement('button'),m=document.createElement('small');b.textContent=x.t;m.textContent=x.goal;b.append(m);
@@ -252,7 +270,7 @@ $('ideas').onclick=async()=>{if(!S.biz.trim()){$('biz').focus();return say('Desc
 try{const r=await sample.json(`Suggest 12 specific carousel post ideas for this business, ordered for four weeks at three a week, mixing the goals. Return only JSON: {"ideas":[{"t":string under 14 words,"goal":one of ${JSON.stringify(GOALS)}}]}. Plain language, no emoji, no invented facts about the business.
 Business:
 ${S.biz}`,{cache:false});const a=(r?.ideas||[]).slice(0,12).map(x=>({t:String(x.t??''),goal:GOALS.includes(x.goal)?x.goal:GOALS[0]})).filter(x=>x.t);if(!a.length)throw{};change(()=>S.ideas=a)}
-catch(e){say(e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':'The ideas did not come through. Try again.')}b.disabled=false;b.textContent='Suggest 12 posts'};
+catch(e){if(e?.code!=='cancelled')say(e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':'The ideas did not come through. Try again.')}b.disabled=false;b.textContent='Suggest 12 posts'};
 
 /* drafting */
 function replace(slides,caption,name){change(()=>{S.slides=slides;if(caption)S.caption=caption;if(name)S.name=name});after(0)}
@@ -269,8 +287,8 @@ Topic or notes:
 ${t}`);
 const s=(r?.slides||[]).slice(0,20).map(x=>slide(LAY.includes(x.layout)?x.layout:'text',String(x.kicker??''),String(x.head??''),Array.isArray(x.body)?x.body.join('\n'):String(x.body??'')));
 if(!s.length)throw{};replace(s,String(r.caption??''),String(r.name??''));say('Draft ready. Check it before you post.')}
-catch(e){if(e?.code==='not_granted')b.hidden=true;say(e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':e?.code==='not_granted'?'Claude is not available here. Split my text still works.':'The draft did not come through. Try again.')}
-b.disabled=false;b.textContent='Write with Claude'};
+catch(e){if(e?.code==='not_granted')b.hidden=true;if(e?.code!=='cancelled')say(e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':e?.code==='not_granted'?'Claude is not available here. Split my text still works.':'The draft did not come through. Try again.')}
+b.disabled=false;b.textContent=outside?'Write with AI':'Write with Claude'};
 
 /* files */
 const slug=()=>S.name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'carousel';
@@ -295,8 +313,8 @@ function start(d={}){try{const o=JSON.parse(localStorage.getItem(KEY));if(valid(
 if(valid(d?.S)){S=d.S;cur=d.cur|0}S={...seed(),...S};draw();fonts();if(cur)go(cur)}
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
 if(!S)start();
-(async()=>{sample=await window.claude?.use?.('sample').catch(()=>null)??null;if(sample)$('ai').hidden=$('plan').hidden=false})();
-(async()=>{dl=await window.claude?.use?.('downloads').catch(()=>null)??null;if(dl)$('one').disabled=$('all').disabled=false;else $('one').title=$('all').title='Downloads are not available in this view'})();
+(async()=>{sample=outside?byHand:await window.claude?.use?.('sample').catch(()=>null)??null;if(outside)$('ai').textContent='Write with AI';if(sample)$('ai').hidden=$('plan').hidden=false})();
+(async()=>{dl=outside?byBrowser:await window.claude?.use?.('downloads').catch(()=>null)??null;if(dl)$('one').disabled=$('all').disabled=false;else $('one').title=$('all').title='Downloads are not available in this view'})();
 }
 </script>
 </body>
