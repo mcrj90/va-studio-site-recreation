@@ -92,6 +92,7 @@ header{grid-column:1/-1}#panels{display:contents}
 <label>Your business and voice<textarea id="biz" rows="3" placeholder="What you do, who it is for, how you like to sound"></textarea></label>
 <label>Slides to write<select id="count"><option>5</option><option selected>7</option><option>9</option></select></label>
 <div class="row"><button id="ai" class="go" hidden>Write with Claude</button><button id="split">Split my text</button></div>
+<button id="aiset" style="width:100%;margin-top:8px" hidden>Connect Claude</button>
 <p class="note" id="draftnote">Drafting replaces the current slides. Undo brings them back.</p>
 </section>
 <section class="p" id="plan" hidden>
@@ -132,6 +133,16 @@ header{grid-column:1/-1}#panels{display:contents}
 </section>
 </div>
 </div>
+<dialog id="link" aria-labelledby="linkh">
+<h2 id="linkh">Connect Claude</h2>
+<p>Add your Claude API key once and the AI buttons work right here. Create one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. API use is billed separately from a Claude subscription.</p>
+<label>API key<input type="password" id="key" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."></label>
+<label><input type="checkbox" id="keep">Remember on this device</label>
+<p class="note">The key is sent only to Anthropic. Don't use Remember on a shared computer.</p>
+<p class="note" id="linkerr" role="alert"></p>
+<div class="row" style="margin-top:8px"><button id="linkno">Cancel</button><button id="forget">Remove key</button><button id="linkok" class="go">Connect</button></div>
+<button id="paste" style="width:100%;margin-top:8px">Copy and paste instead</button>
+</dialog>
 <dialog id="ask" aria-labelledby="askh">
 <h2 id="askh">Write it in your AI chat</h2>
 <p>Copy this request into Claude or another AI chat, then paste the whole reply below.</p>
@@ -260,6 +271,22 @@ const byHand={json:q=>new Promise((yes,no)=>{const d=$('ask');$('askq').value=q;
 $('askcopy').onclick=async()=>{try{await navigator.clipboard.writeText(q);$('askcopy').textContent='Copied'}catch{$('askq').select();$('askerr').textContent='Press copy on your keyboard, the request is selected.'}};$('askcopy').textContent='Copy request';
 $('askok').onclick=()=>{const t=$('aska').value;try{const v=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1)),k=q.includes('"ideas"')?'ideas':'slides';if(!Array.isArray(v[k])||!v[k].length)throw 0;done=true;d.close();yes(v)}catch{$('askerr').textContent='That reply could not be read. Copy the whole reply, from the first { to the last }.'}};
 $('askno').onclick=()=>d.close();d.onclose=()=>{if(!done)no({code:'cancelled'})};d.showModal()})};
+/* with the person's own API key the page calls Claude directly; the key lives in memory, or in this browser if they choose */
+const KK='va-studio-key';let key='';try{key=localStorage.getItem(KK)||''}catch{}
+const str={type:'string'},obj=p=>({type:'object',properties:p,required:Object.keys(p),additionalProperties:false}),list=items=>({type:'array',items});
+const shape=q=>q.includes('"ideas"')?obj({ideas:list(obj({t:str,goal:{type:'string',enum:GOALS}}))}):obj({name:str,caption:str,slides:list(obj({layout:{type:'string',enum:LAY},kicker:str,head:str,body:str}))});
+function linked(){$('aiset').textContent=key?'Claude connected. Change key':'Connect Claude'}
+function connect(ask){return new Promise(done=>{const d=$('link');let out='cancel';$('key').value='';$('linkerr').textContent='';$('forget').hidden=!key;$('paste').hidden=!ask;try{$('keep').checked=!!localStorage.getItem(KK)}catch{}
+const ok=()=>{const k=$('key').value.trim();if(!/^sk-ant-\S+$/.test(k)){$('linkerr').textContent='That does not look like a Claude API key. It starts with sk-ant-';return}key=k;try{$('keep').checked?localStorage.setItem(KK,k):localStorage.removeItem(KK)}catch{}out='key';d.close()};
+$('linkok').onclick=ok;$('key').onkeydown=e=>{if(e.key==='Enter')ok()};$('linkno').onclick=()=>d.close();$('paste').onclick=()=>{out='paste';d.close()};
+$('forget').onclick=()=>{key='';try{localStorage.removeItem(KK)}catch{}say('Key removed from this browser');d.close()};d.onclose=()=>{$('key').value='';linked();done(out)};d.showModal()})}
+async function callClaude(q){let r;try{r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:AbortSignal.timeout(180000),headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2026-10-21','anthropic-beta':'server-side-fallback-2026-07-01','anthropic-dangerous-direct-browser-access':'true'},
+body:JSON.stringify({model:'claude-opus-5-6',max_tokens:16000,fallbacks:'default',output_config:{effort:'low',format:{type:'json_schema',schema:shape(q)}},messages:[{role:'user',content:q}]})})}catch{throw{msg:'Could not reach Claude. Check your connection and try again.'}}
+const j=await r.json().catch(()=>({}));if(!r.ok){const m=String(j.error?.message||'');throw{msg:r.status===401?'Claude did not accept that key. Check it under Connect Claude.':/credit/i.test(m)?'Your API account is out of credit. Add some at platform.claude.com.':r.status===429||r.status===529?'Claude is busy or you hit your limit. Try again in a minute.':`Claude could not do that (${r.status}). ${m.slice(0,140)}`}}
+if(j.stop_reason==='refusal')throw{msg:'Claude declined this topic. Try wording it differently.'};if(j.stop_reason!=='end_turn')throw{msg:'The answer was cut short. Try again.'};
+try{return JSON.parse(j.content.filter(b=>b.type==='text').map(b=>b.text).join(''))}catch{throw{msg:'The answer could not be read. Try again.'}}}
+const byKey={json:async q=>{if(!key){const w=await connect(true);if(w==='paste')return byHand.json(q);if(w!=='key')throw{code:'cancelled'}}return callClaude(q)}};
+$('aiset').onclick=()=>connect(false);
 const byBrowser={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}};
 
 /* planning */
@@ -270,7 +297,7 @@ $('ideas').onclick=async()=>{if(!S.biz.trim()){$('biz').focus();return say('Desc
 try{const r=await sample.json(`Suggest 12 specific carousel post ideas for this business, ordered for four weeks at three a week, mixing the goals. Return only JSON: {"ideas":[{"t":string under 14 words,"goal":one of ${JSON.stringify(GOALS)}}]}. Plain language, no emoji, no invented facts about the business.
 Business:
 ${S.biz}`,{cache:false});const a=(r?.ideas||[]).slice(0,12).map(x=>({t:String(x.t??''),goal:GOALS.includes(x.goal)?x.goal:GOALS[0]})).filter(x=>x.t);if(!a.length)throw{};change(()=>S.ideas=a)}
-catch(e){if(e?.code!=='cancelled')say(e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':'The ideas did not come through. Try again.')}b.disabled=false;b.textContent='Suggest 12 posts'};
+catch(e){if(e?.code!=='cancelled')say(e?.msg?e.msg:e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':'The ideas did not come through. Try again.')}b.disabled=false;b.textContent='Suggest 12 posts'};
 
 /* drafting */
 function replace(slides,caption,name){change(()=>{S.slides=slides;if(caption)S.caption=caption;if(name)S.name=name});after(0)}
@@ -287,8 +314,8 @@ Topic or notes:
 ${t}`);
 const s=(r?.slides||[]).slice(0,20).map(x=>slide(LAY.includes(x.layout)?x.layout:'text',String(x.kicker??''),String(x.head??''),Array.isArray(x.body)?x.body.join('\n'):String(x.body??'')));
 if(!s.length)throw{};replace(s,String(r.caption??''),String(r.name??''));say('Draft ready. Check it before you post.')}
-catch(e){if(e?.code==='not_granted')b.hidden=true;if(e?.code!=='cancelled')say(e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':e?.code==='not_granted'?'Claude is not available here. Split my text still works.':'The draft did not come through. Try again.')}
-b.disabled=false;b.textContent=outside?'Write with AI':'Write with Claude'};
+catch(e){if(e?.code==='not_granted')b.hidden=true;if(e?.code!=='cancelled')say(e?.msg?e.msg:e?.code==='rate_limited'?'Claude is busy. Try again in a few minutes.':e?.code==='not_granted'?'Claude is not available here. Split my text still works.':'The draft did not come through. Try again.')}
+b.disabled=false;b.textContent='Write with Claude'};
 
 /* files */
 const slug=()=>S.name.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'carousel';
@@ -313,7 +340,7 @@ function start(d={}){try{const o=JSON.parse(localStorage.getItem(KEY));if(valid(
 if(valid(d?.S)){S=d.S;cur=d.cur|0}S={...seed(),...S};draw();fonts();if(cur)go(cur)}
 if(window.claude?.hot?.ready)window.claude.hot.ready(start);else start(window.claude?.hot?.data??{});
 if(!S)start();
-(async()=>{sample=outside?byHand:await window.claude?.use?.('sample').catch(()=>null)??null;if(outside)$('ai').textContent='Write with AI';if(sample)$('ai').hidden=$('plan').hidden=false})();
+(async()=>{sample=outside?byKey:await window.claude?.use?.('sample').catch(()=>null)??null;if(outside){$('aiset').hidden=false;linked()}if(sample)$('ai').hidden=$('plan').hidden=false})();
 (async()=>{dl=outside?byBrowser:await window.claude?.use?.('downloads').catch(()=>null)??null;if(dl)$('one').disabled=$('all').disabled=false;else $('one').title=$('all').title='Downloads are not available in this view'})();
 }
 </script>

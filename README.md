@@ -9,6 +9,10 @@ Plan, draft, design and export social media carousels. The whole app is one file
 
 Work is saved in the browser you use. It does not sync between devices, so download anything you want to keep.
 
-## Writing with AI
+## Writing with Claude
 
-"Write with AI" and "Suggest 12 posts" give you a request to copy into Claude or another AI chat. Paste the reply back and the slides or ideas fill in. No API key is needed.
+Press "Connect Claude" and add your own API key from https://platform.claude.com/settings/keys. "Write with Claude" and "Suggest 12 posts" then work on the page in one click. API use is billed to your account, separately from a Claude subscription.
+
+The key is sent only to Anthropic. It is kept in memory, or in your browser's storage if you tick "Remember on this device". Never put a key in this repository or in `index.html`. Pages on the same `github.io` address share browser storage, so only tick Remember if you trust every site you publish there.
+
+Without a key, choose "Copy and paste instead" to carry the request to any AI chat.
